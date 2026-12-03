@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube IFrame API プレイヤー</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #121417;
+      color: #f3f4f6;
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+    }
+    .app {
+      width: 100%;
+      max-width: 820px;
+      background: #1d2127;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    input {
+      flex: 1 1 260px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      background: #111317;
+      color: #fff;
+    }
+    button {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+    }
+    #player {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 10px;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>YouTube連携プレイヤー（制限のない環境向け）</h1>
+    <div class="bar">
+      <input id="videoInput" type="text" placeholder="YouTubeのURL または 11桁の動画ID（例: dQw4w9WgXcQ）" />
+      <button id="loadBtn" type="button">読み込む</button>
+    </div>
+    <div id="player"></div>
+    <div class="controls">
+      <button id="playBtn" type="button">再生</button>
+      <button id="pauseBtn" type="button">一時停止</button>
+    </div>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    let ytPlayer = null;
+    let pendingVideoId = "dQw4w9WgXcQ";
+
+    function extractVideoId(input) {
+      const trimmed = input.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      try {
+        const url = new URL(trimmed);
+        if (url.hostname.includes("youtu.be")) {
+          return url.pathname.slice(1, 12);
+        }
+        if (url.searchParams.get("v")) {
+          return url.searchParams.get("v").slice(0, 11);
+        }
+        const embedMatch = url.pathname.match(/\/embed\/([a-zA-Z0-9_-]{11})/);
+        if (embedMatch) return embedMatch[1];
+      } catch {}
+      return null;
+    }
+
+    function onYouTubeIframeAPIReady() {
+      ytPlayer = new YT.Player("player", {
+        videoId: pendingVideoId,
+        playerVars: { playsinline: 1 }
+      });
+    }
+
+    document.getElementById("loadBtn").addEventListener("click", () => {
+      const id = extractVideoId(document.getElementById("videoInput").value);
+      if (!id) {
+        alert("正しいYouTubeのURLまたは11桁の動画IDを入力してください。");
+        return;
+      }
+      if (ytPlayer && typeof ytPlayer.loadVideoById === "function") {
+        ytPlayer.loadVideoById(id);
+      } else {
+        pendingVideoId = id;
+      }
+    });
+
+    document.getElementById("playBtn").addEventListener("click", () => {
+      if (ytPlayer && typeof ytPlayer.playVideo === "function") ytPlayer.playVideo();
+    });
+
+    document.getElementById("pauseBtn").addEventListener("click", () => {
+      if (ytPlayer && typeof ytPlayer.pauseVideo === "function") ytPlayer.pauseVideo();
+    });
+  </script>
+</body>
+</html>
