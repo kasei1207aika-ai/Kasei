@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>シンプル動画プレイヤー</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #121417;
+      color: #f3f4f6;
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+    }
+    .app {
+      width: 100%;
+      max-width: 820px;
+      background: #1d2127;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 1.15rem;
+    }
+    .source-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    input[type="url"] {
+      flex: 1 1 260px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      background: #111317;
+      color: #fff;
+      font-size: 0.95rem;
+    }
+    button, .file-label {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button:hover, .file-label:hover {
+      background: #1d4ed8;
+    }
+    input[type="file"] {
+      display: none;
+    }
+    video {
+      width: 100%;
+      max-height: 65vh;
+      background: #000;
+      border-radius: 10px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .status {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>ローカル / 直接再生プレイヤー</h1>
+
+    <div class="source-bar">
+      <input id="urlInput" type="url" placeholder="直接再生できる動画URL（例: https://example.com/sample.mp4）" />
+      <button id="loadUrlBtn" type="button">URLを読み込む</button>
+      <label class="file-label" for="fileInput">端末の動画を選択</label>
+      <input id="fileInput" type="file" accept="video/*" />
+    </div>
+
+    <video id="video" controls playsinline preload="metadata"></video>
+
+    <div class="controls">
+      <button id="togglePlayBtn" type="button">再生 / 一時停止</button>
+      <button id="rewindBtn" type="button">-10秒</button>
+      <button id="forwardBtn" type="button">+10秒</button>
+      <button id="speedBtn" type="button" data-speed="1">速度: 1.0x</button>
+    </div>
+
+    <div id="status" class="status">端末から動画を選ぶか、直接再生できる動画URLを指定してください。</div>
+  </div>
+
+  <script>
+    const video = document.getElementById("video");
+    const urlInput = document.getElementById("urlInput");
+    const loadUrlBtn = document.getElementById("loadUrlBtn");
+    const fileInput = document.getElementById("fileInput");
+    const togglePlayBtn = document.getElementById("togglePlayBtn");
+    const rewindBtn = document.getElementById("rewindBtn");
+    const forwardBtn = document.getElementById("forwardBtn");
+    const speedBtn = document.getElementById("speedBtn");
+    const statusEl = document.getElementById("status");
+
+    let currentObjectUrl = null;
+
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    function cleanupObjectUrl() {
+      if (currentObjectUrl) {
+        URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = null;
+      }
+    }
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      cleanupObjectUrl();
+      currentObjectUrl = URL.createObjectURL(file);
+      video.src = currentObjectUrl;
+      video.play().catch(() => {});
+      setStatus(`再生中: ${file.name}`);
+    });
+
+    loadUrlBtn.addEventListener("click", () => {
+      const rawUrl = urlInput.value.trim();
+      if (!rawUrl) {
+        setStatus("動画URLを入力してください。");
+        return;
+      }
+      try {
+        const parsed = new URL(rawUrl);
+        if (!["http:", "https:"].includes(parsed.protocol)) {
+          setStatus("http または https のURLのみ対応しています。");
+          return;
+        }
+        cleanupObjectUrl();
+        video.src = parsed.href;
+        video.play().catch(() => {});
+        setStatus(`URLを読み込みました: ${parsed.href}`);
+      } catch {
+        setStatus("正しいURL形式で入力してください。");
+      }
+    });
+
+    togglePlayBtn.addEventListener("click", () => {
+      if (video.paused) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    });
+
+    rewindBtn.addEventListener("click", () => {
+      video.currentTime = Math.max(0, video.currentTime - 10);
+    });
+
+    forwardBtn.addEventListener("click", () => {
+      if (Number.isFinite(video.duration)) {
+        video.currentTime = Math.min(video.duration, video.currentTime + 10);
+      } else {
+        video.currentTime += 10;
+      }
+    });
+
+    speedBtn.addEventListener("click", () => {
+      const speeds = [1, 1.25, 1.5, 2];
+      const current = Number(speedBtn.dataset.speed || 1);
+      const next = speeds[(speeds.indexOf(current) + 1) % speeds.length];
+      video.playbackRate = next;
+      speedBtn.dataset.speed = String(next);
+      speedBtn.textContent = `速度: ${next.toFixed(2).replace(/\.00$/, ".0")}x`;
+    });
+
+    video.addEventListener("error", () => {
+      setStatus("動画を読み込めませんでした。ブロックされているか、対応していない形式のURLです。");
+    });
+  </script>
+</body>
+</html>
