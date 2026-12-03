@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube プレイヤー</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #121417;
+      color: #f3f4f6;
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+    }
+    .app {
+      width: 100%;
+      max-width: 820px;
+      background: #1d2127;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 1.15rem;
+    }
+    .bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    input {
+      flex: 1 1 260px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      background: #111317;
+      color: #fff;
+      font-size: 0.95rem;
+    }
+    button {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    .player-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+    .note {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>YouTube プレイヤー</h1>
+    <div class="bar">
+      <input id="ytInput" type="text" placeholder="YouTubeのURL または 動画ID を貼り付け" />
+      <button id="loadBtn" type="button">表示する</button>
+    </div>
+    <div class="player-wrap">
+      <iframe
+        id="ytFrame"
+        src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+        title="YouTube video player"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        allowfullscreen
+      ></iframe>
+    </div>
+    <p id="status" class="note">YouTubeにアクセスできる環境でURLまたはIDを入力して「表示する」を押してください。</p>
+  </div>
+
+  <script>
+    const ytInput = document.getElementById("ytInput");
+    const loadBtn = document.getElementById("loadBtn");
+    const ytFrame = document.getElementById("ytFrame");
+    const statusEl = document.getElementById("status");
+
+    function extractVideoId(raw) {
+      const text = raw.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(text)) return text;
+      try {
+        const u = new URL(text);
+        if (u.hostname.includes("youtu.be")) {
+          const id = u.pathname.replace(/^\/+/, "").slice(0, 11);
+          if (/^[a-zA-Z0-9_-]{11}$/.test(id)) return id;
+        }
+        const v = u.searchParams.get("v");
+        if (v && /^[a-zA-Z0-9_-]{11}$/.test(v.slice(0, 11))) {
+          return v.slice(0, 11);
+        }
+        const match = u.pathname.match(/\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})/);
+        if (match) return match[1];
+      } catch {}
+      return null;
+    }
+
+    loadBtn.addEventListener("click", () => {
+      const id = extractVideoId(ytInput.value);
+      if (!id) {
+        statusEl.textContent = "動画IDを読み取れませんでした。YouTubeのURLか11桁のIDを入力してください。";
+        return;
+      }
+      ytFrame.src = `https://www.youtube.com/embed/${id}`;
+      statusEl.textContent = `読み込み中: ${id}`;
+    });
+  </script>
+</body>
+</html>
